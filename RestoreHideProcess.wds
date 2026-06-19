@@ -1,0 +1,54 @@
+$$=====================================================================
+$$  RestoreUserlandProcess.wds
+$$
+$$  Usage:
+$$  $$>a<C:\PATH\RestoreUserlandProcess.wds EPROCESS PREV_APL NEXT_APL
+$$=====================================================================
+
+r $t0 = $arg1
+r $t1 = $arg2
+r $t2 = $arg3
+
+r $t3 = @@(#FIELD_OFFSET(nt!_EPROCESS, ActiveProcessLinks))
+r $t4 = $t0 + $t3
+
+.printf "=========================================================\n"
+.printf " RESTORE PROCESS INTO ActiveProcessLinks\n"
+.printf "=========================================================\n"
+.printf "[+] Target EPROCESS              : %p\n", $t0
+.printf "[+] Target ActiveProcessLinks    : %p\n", $t4
+.printf "[+] Prev ActiveProcessLinks      : %p\n", $t1
+.printf "[+] Next ActiveProcessLinks      : %p\n", $t2
+
+$$ ---------------------------------------------------------
+$$ Revertir el self-loop del proceso oculto:
+$$ target.Flink = next
+$$ target.Blink = prev
+$$ ---------------------------------------------------------
+eq $t4     $t2
+eq $t4 + 8 $t1
+
+$$ ---------------------------------------------------------
+$$ Reinsertar el proceso entre prev y next:
+$$ prev.Flink = target
+$$ next.Blink = target
+$$ ---------------------------------------------------------
+eq $t1     $t4
+eq $t2 + 8 $t4
+
+.printf "\n=========================================================\n"
+.printf " VERIFICATION\n"
+.printf "=========================================================\n"
+.printf "[+] target.Flink : %p  expected: %p\n", poi($t4), $t2
+.printf "[+] target.Blink : %p  expected: %p\n", poi($t4 + 8), $t1
+.printf "[+] prev.Flink   : %p  expected: %p\n", poi($t1), $t4
+.printf "[+] next.Blink   : %p  expected: %p\n", poi($t2 + 8), $t4
+
+.if ((poi($t4) == $t2) and (poi($t4 + 8) == $t1) and (poi($t1) == $t4) and (poi($t2 + 8) == $t4))
+{
+    .printf "\n[+] SUCCESS: process restored into ActiveProcessLinks\n"
+}
+.else
+{
+    .printf "\n[-] FAILED: pointers do not match. Verify manually.\n"
+}
